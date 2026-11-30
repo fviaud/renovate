@@ -8,6 +8,7 @@ Chaque modification passe par une pull request testée par la CI. L'image Docker
 
 ```
 .
+├── backend/                      API Go connectée à la base Supabase (voir backend/README.md)
 ├── frontend/                     Application Next.js
 │   ├── src/                      Pages (app/), composants (components/), utilitaires (lib/)
 │   ├── Dockerfile                Image de production (multi-étapes, output standalone)
