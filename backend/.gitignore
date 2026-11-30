@@ -1,0 +1,4 @@
+# Variables d'environnement (contient le mot de passe de la base)
+.env
+# Binaire compilé
+/backend
