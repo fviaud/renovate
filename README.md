@@ -1,3 +1,4 @@
+
 # renovate
 
 Frontend [Next.js](https://nextjs.org) (avec [shadcn/ui](https://ui.shadcn.com) et Tailwind CSS) et backend Go connecté à une base [Supabase](https://supabase.com), dont les dépendances sont tenues à jour automatiquement par [Renovate](https://docs.renovatebot.com), exécuté en self-hosted via GitHub Actions.
