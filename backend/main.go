@@ -47,13 +47,20 @@ type server struct {
 }
 
 func main() {
-	dsn := os.Getenv("DATABASE_URL")
-	if dsn == "" {
-		log.Fatal("DATABASE_URL n'est pas défini (voir .env.example)")
-	}
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
+	}
+
+	// "backend healthcheck" : utilisé par le HEALTHCHECK de l'image Docker,
+	// qui (image distroless) ne contient ni curl ni wget.
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		os.Exit(healthcheck(port))
+	}
+
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		log.Fatal("DATABASE_URL n'est pas défini (voir .env.example)")
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -93,6 +100,22 @@ func main() {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Printf("arrêt du serveur : %v", err)
 	}
+}
+
+// healthcheck interroge /health sur l'API locale : 0 si elle répond 200, 1 sinon.
+func healthcheck(port string) int {
+	client := http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Get("http://127.0.0.1:" + port + "/health")
+	if err != nil {
+		log.Print(err)
+		return 1
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		log.Printf("statut %d", resp.StatusCode)
+		return 1
+	}
+	return 0
 }
 
 // connect ouvre un pool de connexions et vérifie que la base répond.

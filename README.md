@@ -14,6 +14,7 @@ Chaque modification passe par une pull request testée par la CI. L'image Docker
 │   ├── Dockerfile                Image de production (multi-étapes, output standalone)
 │   └── .dockerignore
 ├── .github/workflows/
+│   ├── backend.yml               CI backend : vet, build, image Docker testée contre Postgres, publication ghcr.io
 │   ├── frontend.yml              CI : lint, build, image Docker, publication ghcr.io
 │   └── renovate.yml              Renovate : validation de la config et analyse quotidienne
 └── renovate.json                 Configuration de Renovate
@@ -74,6 +75,15 @@ Sur `main` uniquement, le job **Image Docker** ensuite :
 1. publie l'image sur `ghcr.io/fviaud/renovate-frontend` (tags `latest` et `sha-<commit>`) avec le `GITHUB_TOKEN` ;
 2. supprime les anciennes versions du package pour n'en garder que les 10 plus récentes.
 
+### `backend.yml` : sur chaque PR et chaque push sur `main`
+
+| Job | Étapes |
+|---|---|
+| **Backend - vet et build** | `gofmt`, `go mod tidy -diff` (échoue si `go.mod`/`go.sum` ne sont pas à jour), `go vet`, `go test`, `go build` |
+| **Backend - image Docker** | Build de l'image, création d'une base Postgres de test (`backend/db/schema.sql`), démarrage du conteneur et vérification des endpoints et du healthcheck |
+
+Sur `main` uniquement, l'image est publiée sur `ghcr.io/fviaud/renovate-backend` (tags `latest` et `sha-<commit>`) et seules les 10 versions les plus récentes sont gardées, comme pour le frontend.
+
 ### `renovate.yml`
 
 | Job | Quand |
@@ -100,7 +110,8 @@ Onglet **Actions** → **Renovate** → **Run workflow**, avec :
 | Groupe **frontend (minor/patch)** | Les mises à jour mineures et correctives de `frontend/` arrivent dans une seule PR |
 | Groupe **Node.js** | L'image Docker, la version de Node de la CI et les majeures de `@types/node` sont mises à jour ensemble |
 | Versions paires de Node.js | Seules les versions LTS (paires) sont proposées pour `node` et `@types/node` |
-| Digest épinglé | L'image de base `node` du Dockerfile est épinglée par tag et digest |
+| Digest épinglé | Les images de base des Dockerfiles (`node`, `golang`, distroless) sont épinglées par tag et digest |
+| Groupe **Go** | L'image `golang` du Dockerfile backend et la version de Go de la CI sont mises à jour ensemble |
 | TypeScript `< 7` | TypeScript 7 est bloqué tant que `typescript-eslint` ne le supporte pas |
 | npm `^11` | Renovate régénère les lockfiles avec npm 11 (voir « Points d'attention ») |
 | **Automerge des correctifs** | Les PR qui ne contiennent que des mises à jour correctives sont fusionnées automatiquement dès que la CI est verte |
@@ -118,6 +129,8 @@ Un ruleset GitHub protège `main` :
 - pas de push direct ni de force push, pas de suppression de la branche ;
 - toute modification passe par une pull request ;
 - les checks **Lint et build** et **Image Docker** doivent être verts avant la fusion.
+
+Les checks du backend (**Backend - vet et build** et **Backend - image Docker**) ne sont pas encore obligatoires : les ajouter au ruleset pour qu'ils bloquent aussi la fusion.
 
 Les branches des PR fusionnées sont supprimées automatiquement.
 

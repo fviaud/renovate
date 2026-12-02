@@ -28,6 +28,21 @@ go run .
 
 L'API écoute sur `http://localhost:8080` (variable `PORT`). Au démarrage, elle vérifie la connexion à la base et s'arrête avec un message d'erreur si elle échoue.
 
+## Image Docker
+
+Image en deux étapes : build du binaire Go statique, puis image finale [distroless](https://github.com/GoogleContainerTools/distroless) (sans shell, utilisateur non-root `nonroot`). Un healthcheck appelle `/health` via `/backend healthcheck` : le conteneur n'est sain que si la base répond.
+
+```bash
+docker build -t renovate-backend backend
+docker run --rm -p 8080:8080 --env-file backend/.env renovate-backend
+```
+
+Image publiée par la CI à chaque mise à jour de `main` :
+
+```bash
+docker pull ghcr.io/fviaud/renovate-backend:latest
+```
+
 ## Endpoints
 
 | Méthode | Route | Réponse |
@@ -40,5 +55,6 @@ L'API écoute sur `http://localhost:8080` (variable `PORT`). Au démarrage, elle
 
 ## Notes
 
+- `db/schema.sql` décrit les tables lues par l'API. La CI s'en sert pour créer une base Postgres de test : le mettre à jour si le schéma change sur Supabase.
 - La connexion se fait avec l'utilisateur `postgres` : la sécurité par ligne (RLS) de Supabase ne s'applique pas à ce backend. C'est à l'API de contrôler ce qu'elle expose.
 - Les requêtes n'utilisent pas de requêtes préparées nommées, ce qui rend l'API compatible avec le pooler en mode session (port 5432) comme en mode transaction (port 6543).

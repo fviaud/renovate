@@ -31,10 +31,16 @@
       "allowedVersions": "/^[0-9]*[02468](\\.|$)/"
     },
     {
-      "description": "Image Docker Node.js : digest épinglé",
+      "description": "Images Docker de base (frontend et backend) : digest épinglé",
       "matchDatasources": ["docker"],
-      "matchDepNames": ["node"],
+      "matchDepNames": ["node", "golang", "gcr.io/distroless/static-debian13"],
       "pinDigests": true
+    },
+    {
+      "description": "Go : même PR pour l'image Docker du backend et la CI (setup-go). Le go.mod (version minimale de Go) n'est pas concerné",
+      "matchManagers": ["dockerfile", "github-actions"],
+      "matchDepNames": ["golang", "go"],
+      "groupName": "Go"
     },
     {
       "description": "TypeScript 7 : bloqué tant que typescript-eslint (eslint-config-next) ne le supporte pas",

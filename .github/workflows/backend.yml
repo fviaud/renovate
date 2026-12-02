@@ -1,0 +1,124 @@
+name: Backend
+
+# Pas de filtre de chemins, comme pour le frontend : les checks se lancent sur
+# toutes les PR et peuvent donc devenir des checks obligatoires de main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  ci:
+    name: Backend - vet et build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+          cache-dependency-path: backend/go.sum
+      - name: Formatage (gofmt)
+        run: |
+          UNFORMATTED=$(gofmt -l .)
+          if [ -n "$UNFORMATTED" ]; then
+            echo "Fichiers à formater avec gofmt :"
+            echo "$UNFORMATTED"
+            exit 1
+          fi
+      # Échoue si go.mod / go.sum ne sont pas à jour
+      - run: go mod tidy -diff
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build ./...
+
+  docker:
+    name: Backend - image Docker
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Publication de l'image sur ghcr.io (uniquement sur main, voir plus bas)
+      packages: write
+    services:
+      # Base de test : même schéma que Supabase (db/schema.sql)
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Build de l'image
+        # Mêmes options que pour le frontend (label source, pas d'attestation séparée)
+        run: |
+          docker build -t backend:ci --provenance=false \
+            --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
+            --label org.opencontainers.image.revision=${{ github.sha }} \
+            .
+      - name: Préparation de la base de test
+        run: |
+          psql -v ON_ERROR_STOP=1 -f db/schema.sql
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          insert into public.category (name) values ('Informatique');
+          insert into public.product (name, price, stock, category_id)
+            values ('Souris sans fil', 24.90, 85, 1);
+          SQL
+      - name: Test du conteneur
+        run: |
+          docker run -d --name backend --network host \
+            -e DATABASE_URL="postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable" \
+            backend:ci
+          for i in $(seq 1 30); do
+            curl -fs -o /dev/null http://localhost:8080/health && break
+            sleep 1
+          done
+          curl -fsS http://localhost:8080/health; echo
+          curl -fsS http://localhost:8080/products/1 | grep -q '"name":"Souris sans fil"'
+          curl -fsS http://localhost:8080/categories | grep -q '"name":"Informatique"'
+          # Le HEALTHCHECK de l'image doit passer
+          docker exec backend /backend healthcheck
+          echo "Endpoints et healthcheck OK"
+      - name: Logs du conteneur
+        if: always()
+        run: docker logs backend || true
+      - name: Publication sur ghcr.io
+        # Uniquement après un push sur main : jamais sur les PR (dont Renovate)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/renovate-backend"
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for TAG in latest "sha-${GITHUB_SHA::7}"; do
+            docker tag backend:ci "$IMAGE:$TAG"
+            docker push "$IMAGE:$TAG"
+          done
+          echo "Image publiée : $IMAGE (tags latest et sha-${GITHUB_SHA::7})" >> "$GITHUB_STEP_SUMMARY"
+      - name: Nettoyage des anciennes images sur ghcr.io
+        # Garde les 10 versions les plus récentes (dont latest), supprime les plus anciennes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: renovate-backend
+          package-type: container
+          min-versions-to-keep: 10
