@@ -1,0 +1,12 @@
+# Binaire compilé localement : reconstruit dans l'image
+/backend
+
+# Fichiers inutiles dans l'image
+.git
+.gitignore
+Dockerfile
+.dockerignore
+README.md
+
+# Secrets locaux
+.env*
