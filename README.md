@@ -1,8 +1,8 @@
 # renovate
 
-Frontend [Next.js](https://nextjs.org) (avec [shadcn/ui](https://ui.shadcn.com) et Tailwind CSS) dont les dépendances sont tenues à jour automatiquement par [Renovate](https://docs.renovatebot.com), exécuté en self-hosted via GitHub Actions.
+Frontend [Next.js](https://nextjs.org) (avec [shadcn/ui](https://ui.shadcn.com) et Tailwind CSS) et backend Go connecté à une base [Supabase](https://supabase.com), dont les dépendances sont tenues à jour automatiquement par [Renovate](https://docs.renovatebot.com), exécuté en self-hosted via GitHub Actions.
 
-Chaque modification passe par une pull request testée par la CI. L'image Docker du frontend est publiée sur GitHub Container Registry à chaque mise à jour de `main`.
+Chaque modification passe par une pull request testée par la CI. Les images Docker du frontend et du backend sont publiées sur GitHub Container Registry à chaque mise à jour de `main`.
 
 ## Structure
 
