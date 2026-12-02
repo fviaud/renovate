@@ -52,7 +52,7 @@ jobs:
     services:
       # Base de test : même schéma que Supabase (db/schema.sql)
       postgres:
-        image: postgres:17-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_PASSWORD: postgres
         ports:
