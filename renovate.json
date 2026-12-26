@@ -7,6 +7,7 @@
     "npm": "^11"
   },
   "platformAutomerge": true,
+  "postUpdateOptions": ["gomodTidy"],
   "packageRules": [
     {
       "description": "Regrouper les mises à jour mineures et correctives du frontend",
