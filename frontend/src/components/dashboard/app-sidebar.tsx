@@ -19,7 +19,6 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
@@ -28,7 +27,7 @@ import {
 // Seul le tableau de bord existe pour l'instant : les autres entrées sont des emplacements.
 const mainNav = [
   { title: "Tableau de bord", href: "/dashboard", icon: LayoutDashboardIcon, active: true },
-  { title: "Commandes", href: "#", icon: ShoppingCartIcon, badge: "4" },
+  { title: "Commandes", href: "#", icon: ShoppingCartIcon },
   { title: "Clients", href: "#", icon: UsersIcon },
   { title: "Produits", href: "#", icon: PackageIcon },
   { title: "Statistiques", href: "#", icon: BarChart3Icon },
@@ -68,7 +67,6 @@ export function AppSidebar() {
                       <span>{item.title}</span>
                     </Link>
                   </SidebarMenuButton>
-                  {item.badge && <SidebarMenuBadge>{item.badge}</SidebarMenuBadge>}
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>

@@ -33,6 +33,8 @@ npm run lint        # ESLint
 npm run build       # build de production (vérifie aussi les types TypeScript)
 ```
 
+Le tableau de bord (`/dashboard`) lit le catalogue (produits, catégories) au backend Go, côté serveur et à chaque visite. Son adresse vient de la variable `BACKEND_URL` (par défaut `https://renovate-backend.onrender.com`) ; pour un backend lancé en local : `BACKEND_URL=http://localhost:8080 npm run dev`. Si le backend ne répond pas, la page affiche « Catalogue indisponible ».
+
 `next.config.ts` utilise `output: "standalone"` pour l'image Docker. `npm run start` fonctionne mais affiche un avertissement : en production, le serveur se lance avec `node .next/standalone/server.js` (c'est ce que fait l'image).
 
 ## Image Docker

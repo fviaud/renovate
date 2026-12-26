@@ -17,12 +17,7 @@ import {
   useTable,
   type Column,
 } from "@tanstack/react-table"
-import {
-  ArrowDownIcon,
-  ArrowUpDownIcon,
-  ArrowUpIcon,
-  ListFilterIcon,
-} from "lucide-react"
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, ListFilterIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -52,13 +47,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import {
-  currency,
-  orderStatuses,
-  shortDate,
-  type Order,
-  type OrderStatus,
-} from "@/lib/dashboard-data"
+import { currency, integer, LOW_STOCK, type Category, type Product } from "@/lib/catalog"
+
+const NO_CATEGORY = "Sans catégorie"
 
 // Fonctionnalités de la table (TanStack Table v9), déclarées une fois hors du composant.
 const features = tableFeatures({
@@ -73,23 +64,13 @@ const features = tableFeatures({
   filterFns: { includesString: filterFn_includesString },
 })
 
-const statusVariant: Record<OrderStatus, "default" | "secondary" | "outline" | "destructive"> = {
-  payée: "default",
-  expédiée: "secondary",
-  "en attente": "outline",
-  remboursée: "destructive",
-}
-
-// "payée" -> "Payée" (capitalize mettrait une majuscule à chaque mot : "En Attente").
-const statusLabel = (status: OrderStatus) => status.charAt(0).toUpperCase() + status.slice(1)
-
-const columnHelper = createColumnHelper<typeof features, Order>()
+const columnHelper = createColumnHelper<typeof features, Product>()
 
 function SortButton<TValue>({
   column,
   label,
 }: {
-  column: Column<typeof features, Order, TValue>
+  column: Column<typeof features, Product, TValue>
   label: string
 }) {
   const sorted = column.getIsSorted()
@@ -103,42 +84,33 @@ function SortButton<TValue>({
 }
 
 const columns = columnHelper.columns([
-  columnHelper.accessor("id", {
-    header: "Commande",
-    enableGlobalFilter: true,
-    cell: (info) => <span className="font-medium">{info.getValue()}</span>,
-  }),
-  columnHelper.accessor("customer", {
-    header: ({ column }) => <SortButton column={column} label="Client" />,
+  columnHelper.accessor("name", {
+    header: ({ column }) => <SortButton column={column} label="Produit" />,
     sortFn: "alphanumeric",
+    enableGlobalFilter: true,
     cell: ({ row }) => (
       <div className="flex flex-col">
-        <span className="font-medium">{row.original.customer}</span>
-        <span className="text-xs text-muted-foreground">{row.original.email}</span>
+        <span className="font-medium">{row.original.name}</span>
+        {row.original.description && (
+          <span className="text-xs text-muted-foreground">{row.original.description}</span>
+        )}
       </div>
     ),
   }),
-  columnHelper.accessor("date", {
-    header: ({ column }) => <SortButton column={column} label="Date" />,
-    sortFn: "alphanumeric", // ISO 8601 : l'ordre alphabétique est l'ordre chronologique
-    enableGlobalFilter: false,
-    cell: (info) => shortDate.format(new Date(info.getValue())),
+  columnHelper.accessor((p) => p.category_name ?? NO_CATEGORY, {
+    id: "category",
+    header: ({ column }) => <SortButton column={column} label="Catégorie" />,
+    sortFn: "alphanumeric",
+    enableGlobalFilter: true,
+    // Garde la ligne si sa catégorie fait partie des catégories cochées.
+    filterFn: (row, columnId, selected: string[]) =>
+      selected.includes(row.getValue<string>(columnId)),
+    cell: (info) => <Badge variant="outline">{info.getValue()}</Badge>,
   }),
-  columnHelper.accessor("status", {
-    header: "Statut",
-    // Le statut est une chaîne : on garde la ligne si elle fait partie des statuts cochés.
-    // (arrIncludesSome attend une valeur de ligne qui soit elle-même un tableau.)
-    filterFn: (row, columnId, selected: OrderStatus[]) =>
-      selected.includes(row.getValue<OrderStatus>(columnId)),
-    enableGlobalFilter: false,
-    cell: (info) => (
-      <Badge variant={statusVariant[info.getValue()]}>{statusLabel(info.getValue())}</Badge>
-    ),
-  }),
-  columnHelper.accessor("amount", {
+  columnHelper.accessor("price", {
     header: ({ column }) => (
       <div className="flex justify-end">
-        <SortButton column={column} label="Montant" />
+        <SortButton column={column} label="Prix" />
       </div>
     ),
     sortFn: "basic",
@@ -147,44 +119,78 @@ const columns = columnHelper.columns([
       <div className="text-right tabular-nums">{currency.format(info.getValue())}</div>
     ),
   }),
+  columnHelper.accessor("stock", {
+    header: ({ column }) => (
+      <div className="flex justify-end">
+        <SortButton column={column} label="Stock" />
+      </div>
+    ),
+    sortFn: "basic",
+    enableGlobalFilter: false,
+    cell: (info) => {
+      const stock = info.getValue()
+      return (
+        <div className="flex justify-end">
+          {stock < LOW_STOCK ? (
+            <Badge variant="destructive" className="tabular-nums">
+              {integer.format(stock)} · faible
+            </Badge>
+          ) : (
+            <span className="tabular-nums">{integer.format(stock)}</span>
+          )}
+        </div>
+      )
+    },
+  }),
 ])
 
-export function OrdersTable({ data }: { data: Order[] }) {
+export function ProductsTable({
+  products,
+  categories,
+}: {
+  products: Product[]
+  categories: Category[]
+}) {
   const table = useTable({
     features,
     columns,
-    data,
+    data: products,
     globalFilterFn: "includesString",
     initialState: {
-      sorting: [{ id: "date", desc: true }],
+      sorting: [{ id: "name", desc: false }],
       pagination: { pageIndex: 0, pageSize: 8 },
     },
   })
 
-  const statusColumn = table.getColumn("status")
-  const selectedStatuses = (statusColumn?.getFilterValue() as OrderStatus[] | undefined) ?? []
+  // Options du filtre : les catégories du backend (déjà triées par nom),
+  // plus « Sans catégorie » si un produit n'en a pas.
+  const categoryOptions = [
+    ...categories.map((c) => c.name),
+    ...(products.some((p) => p.category_name === null) ? [NO_CATEGORY] : []),
+  ]
+
+  const categoryColumn = table.getColumn("category")
+  const selected = (categoryColumn?.getFilterValue() as string[] | undefined) ?? []
   const filteredCount = table.getFilteredRowModel().rows.length
   const { pageIndex } = table.state.pagination
   const pageCount = table.getPageCount()
 
-  function toggleStatus(status: OrderStatus, checked: boolean) {
-    const next = checked
-      ? [...selectedStatuses, status]
-      : selectedStatuses.filter((s) => s !== status)
-    statusColumn?.setFilterValue(next.length ? next : undefined)
+  function toggleCategory(name: string, checked: boolean) {
+    const next = checked ? [...selected, name] : selected.filter((c) => c !== name)
+    categoryColumn?.setFilterValue(next.length ? next : undefined)
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Commandes récentes</CardTitle>
-        <CardDescription>Recherche, tri par colonne et filtre par statut.</CardDescription>
+        <CardTitle>Produits</CardTitle>
+        <CardDescription>Recherche, tri par colonne et filtre par catégorie.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <Input
-            placeholder="Rechercher un client ou une commande…"
-            aria-label="Rechercher un client ou une commande"
+            placeholder="Rechercher un produit ou une catégorie…"
+            aria-label="Rechercher un produit ou une catégorie"
             value={(table.state.globalFilter as string | undefined) ?? ""}
             onChange={(e) => table.setGlobalFilter(e.target.value)}
             className="sm:max-w-xs"
@@ -193,23 +199,21 @@ export function OrdersTable({ data }: { data: Order[] }) {
             <DropdownMenuTrigger asChild>
               <Button variant="outline" className="sm:ml-auto">
                 <ListFilterIcon data-icon="inline-start" />
-                Statut
-                {selectedStatuses.length > 0 && (
-                  <Badge variant="secondary">{selectedStatuses.length}</Badge>
-                )}
+                Catégorie
+                {selected.length > 0 && <Badge variant="secondary">{selected.length}</Badge>}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Filtrer par statut</DropdownMenuLabel>
+              <DropdownMenuLabel>Filtrer par catégorie</DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
-                {orderStatuses.map((status) => (
+                {categoryOptions.map((name) => (
                   <DropdownMenuCheckboxItem
-                    key={status}
-                    checked={selectedStatuses.includes(status)}
-                    onCheckedChange={(checked) => toggleStatus(status, checked === true)}
+                    key={name}
+                    checked={selected.includes(name)}
+                    onCheckedChange={(checked) => toggleCategory(name, checked === true)}
                   >
-                    {statusLabel(status)}
+                    {name}
                   </DropdownMenuCheckboxItem>
                 ))}
               </DropdownMenuGroup>
@@ -246,7 +250,7 @@ export function OrdersTable({ data }: { data: Order[] }) {
               ) : (
                 <TableRow>
                   <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
-                    Aucune commande ne correspond à ces critères.
+                    Aucun produit ne correspond à ces critères.
                   </TableCell>
                 </TableRow>
               )}
@@ -256,7 +260,7 @@ export function OrdersTable({ data }: { data: Order[] }) {
       </CardContent>
       <CardFooter className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
-          {filteredCount} commande{filteredCount > 1 ? "s" : ""}
+          {filteredCount} produit{filteredCount > 1 ? "s" : ""}
         </p>
         <div className="flex items-center gap-2">
           <span className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">

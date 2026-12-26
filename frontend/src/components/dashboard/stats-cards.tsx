@@ -1,4 +1,4 @@
-import { TrendingDownIcon, TrendingUpIcon } from "lucide-react"
+import { AlertTriangleIcon, BoxesIcon, EuroIcon, TagsIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import {
@@ -9,77 +9,67 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { currency, getStats, percent, previousPeriod } from "@/lib/dashboard-data"
+import {
+  currency,
+  getStats,
+  integer,
+  LOW_STOCK,
+  type Category,
+  type Product,
+} from "@/lib/catalog"
 
-type Stat = {
-  label: string
-  value: string
-  change: number // variation relative par rapport à la période précédente
-  upIsGood: boolean
-  footer: string
-}
-
-function buildStats(): Stat[] {
-  const s = getStats()
-  const p = previousPeriod
-  return [
+export function StatsCards({
+  products,
+  categories,
+}: {
+  products: Product[]
+  categories: Category[]
+}) {
+  const s = getStats(products, categories)
+  const stats = [
     {
-      label: "Chiffre d'affaires",
-      value: currency.format(s.revenue),
-      change: (s.revenue - p.revenue) / p.revenue,
-      upIsGood: true,
-      footer: "Hors commandes remboursées",
+      label: "Produits",
+      value: integer.format(s.products),
+      icon: BoxesIcon,
+      footer: `${integer.format(s.units)} unités en stock`,
     },
     {
-      label: "Commandes",
-      value: String(s.orders),
-      change: (s.orders - p.orders) / p.orders,
-      upIsGood: true,
-      footer: "Sur les 12 derniers jours",
+      label: "Catégories",
+      value: integer.format(s.categories),
+      icon: TagsIcon,
+      footer: "Dans le catalogue",
     },
     {
-      label: "Panier moyen",
-      value: currency.format(s.averageOrder),
-      change: (s.averageOrder - p.averageOrder) / p.averageOrder,
-      upIsGood: true,
-      footer: "Montant moyen par commande",
+      label: "Valeur du stock",
+      value: currency.format(s.stockValue),
+      icon: EuroIcon,
+      footer: "Prix × quantité en stock",
     },
     {
-      label: "Remboursements",
-      value: percent.format(s.refundRate),
-      change: (s.refundRate - p.refundRate) / p.refundRate,
-      upIsGood: false,
-      footer: "Part des commandes remboursées",
+      label: "Stock faible",
+      value: integer.format(s.lowStock),
+      icon: AlertTriangleIcon,
+      footer: `Produits à moins de ${LOW_STOCK} unités`,
+      alert: s.lowStock > 0,
     },
   ]
-}
 
-export function StatsCards() {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {buildStats().map((stat) => {
-        const up = stat.change >= 0
-        const good = up === stat.upIsGood
-        const TrendIcon = up ? TrendingUpIcon : TrendingDownIcon
-        return (
-          <Card key={stat.label}>
-            <CardHeader>
-              <CardDescription>{stat.label}</CardDescription>
-              <CardTitle className="text-2xl tabular-nums">{stat.value}</CardTitle>
-              <CardAction>
-                <Badge variant={good ? "secondary" : "destructive"}>
-                  <TrendIcon />
-                  {up ? "+" : ""}
-                  {percent.format(stat.change)}
-                </Badge>
-              </CardAction>
-            </CardHeader>
-            <CardFooter className="text-sm text-muted-foreground">
-              {stat.footer}
-            </CardFooter>
-          </Card>
-        )
-      })}
+      {stats.map((stat) => (
+        <Card key={stat.label}>
+          <CardHeader>
+            <CardDescription>{stat.label}</CardDescription>
+            <CardTitle className="text-2xl tabular-nums">{stat.value}</CardTitle>
+            <CardAction>
+              <Badge variant={stat.alert ? "destructive" : "secondary"}>
+                <stat.icon />
+              </Badge>
+            </CardAction>
+          </CardHeader>
+          <CardFooter className="text-sm text-muted-foreground">{stat.footer}</CardFooter>
+        </Card>
+      ))}
     </div>
   )
 }
