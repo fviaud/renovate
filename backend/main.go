@@ -1,5 +1,6 @@
-// API HTTP qui lit le catalogue (tables category et product) dans la base
-// Postgres du projet Supabase.
+// API HTTP qui expose le catalogue (tables category et product) de la base
+// Postgres du projet Supabase : lecture publique, ajout de produits protégé
+// par la clé API_KEY (voir products_write.go).
 package main
 
 import (
@@ -44,6 +45,8 @@ const productSelect = `
 
 type server struct {
 	db *pgxpool.Pool
+	// apiKey protège l'écriture (POST) ; vide, l'écriture est désactivée.
+	apiKey string
 }
 
 func main() {
@@ -73,12 +76,16 @@ func main() {
 	defer db.Close()
 	log.Println("connecté à la base Supabase")
 
-	s := &server{db: db}
+	s := &server{db: db, apiKey: os.Getenv("API_KEY")}
+	if s.apiKey == "" {
+		log.Println("API_KEY non défini : écriture (POST /products) désactivée")
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)
 	mux.HandleFunc("GET /categories", s.listCategories)
 	mux.HandleFunc("GET /products", s.listProducts)
 	mux.HandleFunc("GET /products/{id}", s.getProduct)
+	mux.HandleFunc("POST /products", s.createProduct)
 
 	srv := &http.Server{
 		Addr:              ":" + port,

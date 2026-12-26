@@ -52,6 +52,19 @@ docker pull ghcr.io/fviaud/renovate-backend:latest
 | GET | `/products` | Liste des produits avec le nom de leur catégorie |
 | GET | `/products?category_id=2` | Produits d'une catégorie |
 | GET | `/products/{id}` | Un produit (404 s'il n'existe pas) |
+| POST | `/products` | Ajoute un produit (201). Protégé par la clé `API_KEY`, voir ci-dessous |
+
+### Ajouter un produit
+
+L'écriture exige l'en-tête `Authorization: Bearer <API_KEY>`. Sans variable `API_KEY`, elle est désactivée (503) ; une clé absente ou fausse donne 401. La lecture reste publique.
+
+```bash
+curl -X POST http://localhost:8080/products \
+  -H "Authorization: Bearer $API_KEY" \
+  -d '{"name":"Lampe de bureau","description":"LED","price":34.9,"stock":25,"category_id":3}'
+```
+
+`name`, `price` et `stock` sont obligatoires ; `description` et `category_id` sont facultatifs. Une saisie invalide renvoie 400 avec les erreurs par champ : `{"error":"données invalides","fields":{"price":"Le prix doit être positif ou nul."}}`.
 
 ## Notes
 

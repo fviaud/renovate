@@ -87,6 +87,7 @@ jobs:
         run: |
           docker run -d --name backend --network host \
             -e DATABASE_URL="postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable" \
+            -e API_KEY=cle-de-test-ci \
             backend:ci
           for i in $(seq 1 30); do
             curl -fs -o /dev/null http://localhost:8080/health && break
@@ -95,6 +96,14 @@ jobs:
           curl -fsS http://localhost:8080/health; echo
           curl -fsS http://localhost:8080/products/1 | grep -q '"name":"Souris sans fil"'
           curl -fsS http://localhost:8080/categories | grep -q '"name":"Informatique"'
+          # Écriture : refusée sans clé, acceptée avec, données invalides rejetées
+          NEW='{"name":"Clavier","price":49.9,"stock":10,"category_id":1}'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -d "$NEW" http://localhost:8080/products)" = 401
+          curl -fsS -X POST -H 'Authorization: Bearer cle-de-test-ci' -d "$NEW" http://localhost:8080/products \
+            | grep -q '"category_name":"Informatique"'
+          curl -fsS http://localhost:8080/products | grep -q '"name":"Clavier"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer cle-de-test-ci' \
+            -d '{"name":"","price":-1,"stock":0}' http://localhost:8080/products)" = 400
           # Le HEALTHCHECK de l'image doit passer
           docker exec backend /backend healthcheck
           echo "Endpoints et healthcheck OK"
