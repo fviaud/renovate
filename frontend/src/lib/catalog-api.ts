@@ -7,7 +7,7 @@ import type { Category, Product } from "@/lib/catalog"
 
 // Adresse du backend : variable BACKEND_URL (lue au moment de la requête),
 // sinon le service Render de production.
-function backendUrl() {
+export function backendUrl() {
   return (process.env.BACKEND_URL ?? "https://renovate-backend.onrender.com").replace(/\/+$/, "")
 }
 

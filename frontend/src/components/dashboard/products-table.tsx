@@ -19,10 +19,12 @@ import {
 } from "@tanstack/react-table"
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, ListFilterIcon } from "lucide-react"
 
+import { AddProductDialog } from "@/components/dashboard/add-product-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardFooter,
@@ -185,6 +187,9 @@ export function ProductsTable({
       <CardHeader>
         <CardTitle>Produits</CardTitle>
         <CardDescription>Recherche, tri par colonne et filtre par catégorie.</CardDescription>
+        <CardAction>
+          <AddProductDialog categories={categories} />
+        </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
