@@ -1,9 +1,10 @@
 import type { Metadata } from "next"
+import Link from "next/link"
+import { Suspense } from "react"
 
 import { AppSidebar } from "@/components/dashboard/app-sidebar"
 import { ModeToggle } from "@/components/mode-toggle"
-import { OrdersTable } from "@/components/dashboard/orders-table"
-import { StatsCards } from "@/components/dashboard/stats-cards"
+import { CatalogSection, CatalogSkeleton } from "@/components/dashboard/catalog-section"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -14,8 +15,6 @@ import {
 } from "@/components/ui/breadcrumb"
 import { Separator } from "@/components/ui/separator"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
-import { orders } from "@/lib/dashboard-data"
-import Link from "next/link"
 
 export const metadata: Metadata = {
   title: "Tableau de bord · Renovate",
@@ -51,11 +50,12 @@ export default function DashboardPage() {
           <div className="flex flex-col gap-1">
             <h1 className="text-2xl font-semibold tracking-tight">Tableau de bord</h1>
             <p className="text-sm text-muted-foreground">
-              Vue d&apos;ensemble des ventes (données d&apos;exemple).
+              Catalogue lu en direct depuis le backend (base Supabase).
             </p>
           </div>
-          <StatsCards />
-          <OrdersTable data={orders} />
+          <Suspense fallback={<CatalogSkeleton />}>
+            <CatalogSection />
+          </Suspense>
         </main>
       </SidebarInset>
     </SidebarProvider>
