@@ -91,6 +91,10 @@ func main() {
 	mux.HandleFunc("POST /categories", s.createCategory)
 	mux.HandleFunc("PUT /categories/{id}", s.updateCategory)
 	mux.HandleFunc("DELETE /categories/{id}", s.deleteCategory)
+	mux.HandleFunc("GET /customers", s.listCustomers)
+	mux.HandleFunc("GET /orders", s.listOrders)
+	mux.HandleFunc("POST /orders", s.createOrder)
+	mux.HandleFunc("POST /orders/{id}/cancel", s.cancelOrder)
 
 	srv := &http.Server{
 		Addr:              ":" + port,

@@ -57,6 +57,10 @@ docker pull ghcr.io/fviaud/renovate-backend:latest
 | DELETE | `/products/{id}` | Supprime un produit (204) ; 404 s'il n'existe pas. Protégé par `API_KEY` |
 | POST | `/categories` | Ajoute une catégorie (201) ; 409 si le nom existe déjà. Protégé par `API_KEY` |
 | PUT | `/categories/{id}` | Renomme une catégorie ou change sa description (200) ; 404, 409. Protégé par `API_KEY` |
+| GET | `/customers` | Liste des clients. Protégé par `API_KEY` (données personnelles) |
+| GET | `/orders` | Commandes avec leurs lignes et leur total, plus récentes d'abord. Protégé par `API_KEY` |
+| POST | `/orders` | Crée une commande `{"customer_id":1,"lines":[{"product_id":2,"quantity":3}]}` (201) ; vérifie et décrémente le stock dans une transaction, 400 si stock insuffisant. Protégé par `API_KEY` |
+| POST | `/orders/{id}/cancel` | Annule une commande et remet les produits en stock (200) ; 404, 409 si déjà annulée. Protégé par `API_KEY` |
 | DELETE | `/categories/{id}` | Supprime une catégorie (204) ; ses produits restent, sans catégorie. Protégé par `API_KEY` |
 
 ### Ajouter un produit
@@ -76,3 +80,9 @@ curl -X POST http://localhost:8080/products \
 - `db/schema.sql` décrit les tables lues par l'API. La CI s'en sert pour créer une base Postgres de test : le mettre à jour si le schéma change sur Supabase.
 - La connexion se fait avec l'utilisateur `postgres` : la sécurité par ligne (RLS) de Supabase ne s'applique pas à ce backend. C'est à l'API de contrôler ce qu'elle expose.
 - Les requêtes n'utilisent pas de requêtes préparées nommées, ce qui rend l'API compatible avec le pooler en mode session (port 5432) comme en mode transaction (port 6543).
+
+## Évolutions du schéma
+
+`db/schema.sql` est le schéma d'origine ; chaque évolution est un fichier de `db/migrations/`, à appliquer **une fois sur Supabase avant de déployer** le backend qui l'utilise (la CI les applique toutes après `schema.sql`).
+
+- `20261227_commandes.sql` : tables `customer`, `orders`, `order_line` (sécurité par ligne activée sans règle : inaccessibles par l'API publique de Supabase) et 10 clients fictifs.

@@ -22,13 +22,22 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { currency, integer } from "@/lib/catalog"
 import { fullName, initials, memberSince, type Customer } from "@/lib/customers"
+
+export type CustomerStats = { orders: number; spent: number }
 
 // Recherche sans tenir compte des accents ni de la casse (« lefevre » trouve « Lefèvre »).
 const normalize = (s: string) =>
   s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
 
-export function CustomersTable({ customers }: { customers: Customer[] }) {
+export function CustomersTable({
+  customers,
+  stats,
+}: {
+  customers: Customer[]
+  stats: Record<number, CustomerStats>
+}) {
   const [query, setQuery] = useState("")
   const q = normalize(query.trim())
   const visible = q
@@ -45,8 +54,7 @@ export function CustomersTable({ customers }: { customers: Customer[] }) {
           <Badge variant="secondary">Démo</Badge>
         </CardTitle>
         <CardDescription>
-          Clients fictifs, en attendant leur enregistrement dans la base. Ils serviront aux
-          commandes.
+          Clients fictifs enregistrés dans la base ; commandes validées et montant dépensé.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -69,6 +77,7 @@ export function CustomersTable({ customers }: { customers: Customer[] }) {
                 <TableHead className="hidden md:table-cell">Téléphone</TableHead>
                 <TableHead>Ville</TableHead>
                 <TableHead className="hidden lg:table-cell">Client depuis</TableHead>
+                <TableHead className="text-right">Commandes</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -96,15 +105,27 @@ export function CustomersTable({ customers }: { customers: Customer[] }) {
                       </div>
                     </TableCell>
                     <TableCell className="hidden tabular-nums md:table-cell">{c.phone}</TableCell>
-                    <TableCell>{c.city}</TableCell>
+                    <TableCell>{c.city ?? "—"}</TableCell>
                     <TableCell className="hidden lg:table-cell">
                       {memberSince.format(new Date(c.created_at))}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {stats[c.id] ? (
+                        <div className="flex flex-col items-end">
+                          <span className="tabular-nums">{integer.format(stats[c.id].orders)}</span>
+                          <span className="text-xs text-muted-foreground tabular-nums">
+                            {currency.format(stats[c.id].spent)}
+                          </span>
+                        </div>
+                      ) : (
+                        <Badge variant="outline">Aucune</Badge>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
+                  <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
                     Aucun client ne correspond à « {query.trim()} ».
                   </TableCell>
                 </TableRow>

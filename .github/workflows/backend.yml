@@ -78,6 +78,7 @@ jobs:
       - name: Préparation de la base de test
         run: |
           psql -v ON_ERROR_STOP=1 -f db/schema.sql
+          for f in db/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$f"; done
           psql -v ON_ERROR_STOP=1 <<'SQL'
           insert into public.category (name) values ('Informatique');
           insert into public.product (name, price, stock, category_id)
@@ -120,6 +121,20 @@ jobs:
             | grep -q '"name":"Jardin et extérieur"'
           test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "$AUTH" http://localhost:8080/categories/$CAT_ID)" = 204
           test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "$AUTH" http://localhost:8080/categories/$CAT_ID)" = 404
+          # Clients et commandes : lecture protégée, stock décrémenté puis remis
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/customers)" = 401
+          test "$(curl -fsS -H "$AUTH" http://localhost:8080/customers | grep -o '"email"' | wc -l)" = 10
+          stock() { curl -fsS http://localhost:8080/products/1 | grep -o '"stock":[0-9]*' | cut -d: -f2; }
+          ORDER_ID=$(curl -fsS -X POST -H "$AUTH" -d '{"customer_id":1,"lines":[{"product_id":1,"quantity":5}]}' \
+            http://localhost:8080/orders | grep -o '"id":[0-9]*' | head -1 | cut -d: -f2)
+          test "$(stock)" = 80
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$AUTH" \
+            -d '{"customer_id":1,"lines":[{"product_id":1,"quantity":1000}]}' http://localhost:8080/orders)" = 400
+          test "$(stock)" = 80
+          curl -fsS -H "$AUTH" http://localhost:8080/orders | grep -q '"total":124.5'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$AUTH" http://localhost:8080/orders/$ORDER_ID/cancel)" = 200
+          test "$(stock)" = 85
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$AUTH" http://localhost:8080/orders/$ORDER_ID/cancel)" = 409
           # Le HEALTHCHECK de l'image doit passer
           docker exec backend /backend healthcheck
           echo "Endpoints et healthcheck OK"
