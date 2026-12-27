@@ -37,6 +37,8 @@ Le tableau de bord (`/dashboard`) lit le catalogue (produits, catégories) au ba
 
 Le bouton **Ajouter un produit** envoie le formulaire au backend (`POST /products`) depuis le serveur Next.js, avec la clé `BACKEND_API_KEY`, qui ne part jamais dans le navigateur. Elle doit être identique à la variable `API_KEY` du backend : sur Render, définir la même valeur aléatoire dans `API_KEY` (service `renovate-backend`) et `BACKEND_API_KEY` (service `renovate-frontend`). Sans ces clés, l'ajout est désactivé et le formulaire l'indique.
 
+La page **Catégories** (`/dashboard/categories`, accessible depuis la sidebar) permet d'ajouter, renommer ou supprimer les catégories, avec les mêmes clés. Supprimer une catégorie ne supprime pas ses produits : ils passent « Sans catégorie ».
+
 `next.config.ts` utilise `output: "standalone"` pour l'image Docker. `npm run start` fonctionne mais affiche un avertissement : en production, le serveur se lance avec `node .next/standalone/server.js` (c'est ce que fait l'image).
 
 ## Image Docker

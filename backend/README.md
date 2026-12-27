@@ -53,6 +53,9 @@ docker pull ghcr.io/fviaud/renovate-backend:latest
 | GET | `/products?category_id=2` | Produits d'une catégorie |
 | GET | `/products/{id}` | Un produit (404 s'il n'existe pas) |
 | POST | `/products` | Ajoute un produit (201). Protégé par la clé `API_KEY`, voir ci-dessous |
+| POST | `/categories` | Ajoute une catégorie (201) ; 409 si le nom existe déjà. Protégé par `API_KEY` |
+| PUT | `/categories/{id}` | Renomme une catégorie ou change sa description (200) ; 404, 409. Protégé par `API_KEY` |
+| DELETE | `/categories/{id}` | Supprime une catégorie (204) ; ses produits restent, sans catégorie. Protégé par `API_KEY` |
 
 ### Ajouter un produit
 
