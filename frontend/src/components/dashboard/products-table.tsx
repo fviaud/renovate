@@ -17,9 +17,19 @@ import {
   useTable,
   type Column,
 } from "@tanstack/react-table"
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, ListFilterIcon } from "lucide-react"
+import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
+  ListFilterIcon,
+  PencilIcon,
+  PlusIcon,
+} from "lucide-react"
+import { useMemo } from "react"
 
-import { AddProductDialog } from "@/components/dashboard/add-product-dialog"
+import { deleteProduct } from "@/app/dashboard/products/actions"
+import { ConfirmDeleteButton } from "@/components/dashboard/confirm-delete-button"
+import { ProductDialog } from "@/components/dashboard/product-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -85,66 +95,95 @@ function SortButton<TValue>({
   )
 }
 
-const columns = columnHelper.columns([
-  columnHelper.accessor("name", {
-    header: ({ column }) => <SortButton column={column} label="Produit" />,
-    sortFn: "alphanumeric",
-    enableGlobalFilter: true,
-    cell: ({ row }) => (
-      <div className="flex flex-col">
-        <span className="font-medium">{row.original.name}</span>
-        {row.original.description && (
-          <span className="text-xs text-muted-foreground">{row.original.description}</span>
-        )}
-      </div>
-    ),
-  }),
-  columnHelper.accessor((p) => p.category_name ?? NO_CATEGORY, {
-    id: "category",
-    header: ({ column }) => <SortButton column={column} label="Catégorie" />,
-    sortFn: "alphanumeric",
-    enableGlobalFilter: true,
-    // Garde la ligne si sa catégorie fait partie des catégories cochées.
-    filterFn: (row, columnId, selected: string[]) =>
-      selected.includes(row.getValue<string>(columnId)),
-    cell: (info) => <Badge variant="outline">{info.getValue()}</Badge>,
-  }),
-  columnHelper.accessor("price", {
-    header: ({ column }) => (
-      <div className="flex justify-end">
-        <SortButton column={column} label="Prix" />
-      </div>
-    ),
-    sortFn: "basic",
-    enableGlobalFilter: false,
-    cell: (info) => (
-      <div className="text-right tabular-nums">{currency.format(info.getValue())}</div>
-    ),
-  }),
-  columnHelper.accessor("stock", {
-    header: ({ column }) => (
-      <div className="flex justify-end">
-        <SortButton column={column} label="Stock" />
-      </div>
-    ),
-    sortFn: "basic",
-    enableGlobalFilter: false,
-    cell: (info) => {
-      const stock = info.getValue()
-      return (
-        <div className="flex justify-end">
-          {stock < LOW_STOCK ? (
-            <Badge variant="destructive" className="tabular-nums">
-              {integer.format(stock)} · faible
-            </Badge>
-          ) : (
-            <span className="tabular-nums">{integer.format(stock)}</span>
+// Colonnes de la table ; la colonne Actions a besoin des catégories (formulaire de modification).
+function buildColumns(categories: Category[]) {
+  return columnHelper.columns([
+    columnHelper.accessor("name", {
+      header: ({ column }) => <SortButton column={column} label="Produit" />,
+      sortFn: "alphanumeric",
+      enableGlobalFilter: true,
+      cell: ({ row }) => (
+        <div className="flex flex-col">
+          <span className="font-medium">{row.original.name}</span>
+          {row.original.description && (
+            <span className="text-xs text-muted-foreground">{row.original.description}</span>
           )}
         </div>
-      )
-    },
-  }),
-])
+      ),
+    }),
+    columnHelper.accessor((p) => p.category_name ?? NO_CATEGORY, {
+      id: "category",
+      header: ({ column }) => <SortButton column={column} label="Catégorie" />,
+      sortFn: "alphanumeric",
+      enableGlobalFilter: true,
+      // Garde la ligne si sa catégorie fait partie des catégories cochées.
+      filterFn: (row, columnId, selected: string[]) =>
+        selected.includes(row.getValue<string>(columnId)),
+      cell: (info) => <Badge variant="outline">{info.getValue()}</Badge>,
+    }),
+    columnHelper.accessor("price", {
+      header: ({ column }) => (
+        <div className="flex justify-end">
+          <SortButton column={column} label="Prix" />
+        </div>
+      ),
+      sortFn: "basic",
+      enableGlobalFilter: false,
+      cell: (info) => (
+        <div className="text-right tabular-nums">{currency.format(info.getValue())}</div>
+      ),
+    }),
+    columnHelper.accessor("stock", {
+      header: ({ column }) => (
+        <div className="flex justify-end">
+          <SortButton column={column} label="Stock" />
+        </div>
+      ),
+      sortFn: "basic",
+      enableGlobalFilter: false,
+      cell: (info) => {
+        const stock = info.getValue()
+        return (
+          <div className="flex justify-end">
+            {stock < LOW_STOCK ? (
+              <Badge variant="destructive" className="tabular-nums">
+                {integer.format(stock)} · faible
+              </Badge>
+            ) : (
+              <span className="tabular-nums">{integer.format(stock)}</span>
+            )}
+          </div>
+        )
+      },
+    }),
+    columnHelper.display({
+      id: "actions",
+      header: () => <span className="sr-only">Actions</span>,
+      cell: ({ row }) => {
+        const p = row.original
+        return (
+          <div className="flex justify-end gap-1">
+            <ProductDialog
+              categories={categories}
+              product={p}
+              trigger={
+                <Button variant="ghost" size="icon-sm" aria-label={`Modifier ${p.name}`}>
+                  <PencilIcon />
+                </Button>
+              }
+            />
+            <ConfirmDeleteButton
+              label={`Supprimer ${p.name}`}
+              title={`Supprimer « ${p.name} » ?`}
+              description="Le produit sera retiré du catalogue. Cette action est définitive."
+              onConfirm={() => deleteProduct(p.id)}
+            />
+          </div>
+        )
+      },
+    }),
+  ])
+}
 
 export function ProductsTable({
   products,
@@ -153,6 +192,7 @@ export function ProductsTable({
   products: Product[]
   categories: Category[]
 }) {
+  const columns = useMemo(() => buildColumns(categories), [categories])
   const table = useTable({
     features,
     columns,
@@ -188,7 +228,15 @@ export function ProductsTable({
         <CardTitle>Produits</CardTitle>
         <CardDescription>Recherche, tri par colonne et filtre par catégorie.</CardDescription>
         <CardAction>
-          <AddProductDialog categories={categories} />
+          <ProductDialog
+            categories={categories}
+            trigger={
+              <Button size="sm">
+                <PlusIcon data-icon="inline-start" />
+                Ajouter un produit
+              </Button>
+            }
+          />
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

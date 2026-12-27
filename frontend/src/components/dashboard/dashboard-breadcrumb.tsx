@@ -16,6 +16,7 @@ import {
 // Libellé de chaque page du tableau de bord, dans l'ordre du fil d'Ariane.
 const pages: { href: string; label: string }[] = [
   { href: "/dashboard", label: "Tableau de bord" },
+  { href: "/dashboard/products", label: "Produits" },
   { href: "/dashboard/categories", label: "Catégories" },
 ]
 

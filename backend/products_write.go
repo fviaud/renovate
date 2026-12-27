@@ -1,4 +1,4 @@
-// Écriture dans le catalogue : POST /products.
+// Écriture dans le catalogue : POST /products, PUT et DELETE /products/{id}.
 //
 // L'écriture est protégée par une clé partagée (variable API_KEY) que le
 // client envoie dans l'en-tête « Authorization: Bearer <clé> ». Sans API_KEY,
@@ -124,24 +124,47 @@ func invalid(w http.ResponseWriter, fields map[string]string) {
 	writeJSON(w, http.StatusBadRequest, map[string]any{"error": "données invalides", "fields": fields})
 }
 
-// createProduct ajoute un produit et le renvoie (201), avec le nom de sa catégorie.
-func (s *server) createProduct(w http.ResponseWriter, r *http.Request) {
-	if !s.authorizeWrite(w, r) {
-		return
-	}
-
+// decodeProduct lit et valide le corps d'une requête ; elle écrit la réponse
+// d'erreur et renvoie ok=false si le corps est invalide.
+func decodeProduct(w http.ResponseWriter, r *http.Request) (newProduct, bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	var in productInput
 	if err := dec.Decode(&in); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "corps JSON invalide"})
-		return
+		return newProduct{}, false
 	}
-
 	p, errs := in.validate()
 	if len(errs) > 0 {
 		invalid(w, errs)
+		return newProduct{}, false
+	}
+	return p, true
+}
+
+// isForeignKeyViolation indique une catégorie inexistante (violation de clé étrangère).
+func isForeignKeyViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23503"
+}
+
+// readProduct relit un produit avec le nom de sa catégorie.
+func (s *server) readProduct(r *http.Request, id int64) (Product, error) {
+	rows, err := s.db.Query(r.Context(), productSelect+` where p.id = $1`, id)
+	if err != nil {
+		return Product{}, err
+	}
+	return pgx.CollectExactlyOneRow(rows, scanProduct)
+}
+
+// createProduct ajoute un produit et le renvoie (201), avec le nom de sa catégorie.
+func (s *server) createProduct(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizeWrite(w, r) {
+		return
+	}
+	p, ok := decodeProduct(w, r)
+	if !ok {
 		return
 	}
 
@@ -150,26 +173,81 @@ func (s *server) createProduct(w http.ResponseWriter, r *http.Request) {
 		`insert into public.product (name, description, price, stock, category_id)
 		 values ($1, $2, $3, $4, $5) returning id`,
 		p.Name, p.Description, p.Price, p.Stock, p.CategoryID).Scan(&id)
+	if isForeignKeyViolation(err) {
+		invalid(w, map[string]string{"category_id": "Cette catégorie n'existe pas."})
+		return
+	}
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23503" { // violation de clé étrangère
-			invalid(w, map[string]string{"category_id": "Cette catégorie n'existe pas."})
-			return
-		}
 		serverError(w, err)
 		return
 	}
 
-	rows, err := s.db.Query(r.Context(), productSelect+` where p.id = $1`, id)
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	product, err := pgx.CollectExactlyOneRow(rows, scanProduct)
+	product, err := s.readProduct(r, id)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
 	w.Header().Set("Location", "/products/"+strconv.FormatInt(product.ID, 10))
 	writeJSON(w, http.StatusCreated, product)
+}
+
+// updateProduct remplace tous les champs d'un produit (200).
+func (s *server) updateProduct(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizeWrite(w, r) {
+		return
+	}
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	p, ok := decodeProduct(w, r)
+	if !ok {
+		return
+	}
+
+	tag, err := s.db.Exec(r.Context(),
+		`update public.product
+		 set name = $2, description = $3, price = $4, stock = $5, category_id = $6
+		 where id = $1`,
+		id, p.Name, p.Description, p.Price, p.Stock, p.CategoryID)
+	if isForeignKeyViolation(err) {
+		invalid(w, map[string]string{"category_id": "Cette catégorie n'existe pas."})
+		return
+	}
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "produit introuvable"})
+		return
+	}
+
+	product, err := s.readProduct(r, id)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, product)
+}
+
+// deleteProduct supprime un produit (204).
+func (s *server) deleteProduct(w http.ResponseWriter, r *http.Request) {
+	if !s.authorizeWrite(w, r) {
+		return
+	}
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	tag, err := s.db.Exec(r.Context(), `delete from public.product where id = $1`, id)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "produit introuvable"})
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

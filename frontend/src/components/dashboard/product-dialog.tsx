@@ -1,9 +1,13 @@
 "use client"
 
-import { AlertCircleIcon, PlusIcon } from "lucide-react"
-import { useActionState, useState } from "react"
+import { AlertCircleIcon } from "lucide-react"
+import { useActionState, useState, type ReactNode } from "react"
 
-import { addProduct, type AddProductState, type ProductField } from "@/app/dashboard/actions"
+import {
+  saveProduct,
+  type ProductField,
+  type SaveProductState,
+} from "@/app/dashboard/products/actions"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -27,11 +31,32 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import type { Category } from "@/lib/catalog"
+import type { Category, Product } from "@/lib/catalog"
 
-const initialState: AddProductState = { status: "idle" }
+const initialState: SaveProductState = { status: "idle" }
 
-export function AddProductDialog({ categories }: { categories: Category[] }) {
+// Valeurs initiales du formulaire : celles du produit modifié, sinon vides.
+function initialValues(product?: Product): Record<ProductField, string> {
+  return {
+    name: product?.name ?? "",
+    description: product?.description ?? "",
+    // 34.9 -> "34,90" : même format que la saisie attendue.
+    price: product ? product.price.toFixed(2).replace(".", ",") : "",
+    stock: product ? String(product.stock) : "",
+    category_id: product?.category_id ? String(product.category_id) : "none",
+  }
+}
+
+// Boîte de dialogue d'ajout (sans `product`) ou de modification d'un produit.
+export function ProductDialog({
+  categories,
+  product,
+  trigger,
+}: {
+  categories: Category[]
+  product?: Product
+  trigger: ReactNode
+}) {
   const [open, setOpen] = useState(false)
   // Change à chaque ouverture : remet le formulaire et son état à zéro.
   const [formKey, setFormKey] = useState(0)
@@ -43,42 +68,52 @@ export function AddProductDialog({ categories }: { categories: Category[] }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <Button size="sm">
-          <PlusIcon data-icon="inline-start" />
-          Ajouter un produit
-        </Button>
-      </DialogTrigger>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="sm:max-w-md">
-        <AddProductForm key={formKey} categories={categories} onDone={() => setOpen(false)} />
+        <ProductForm
+          key={formKey}
+          categories={categories}
+          product={product}
+          onDone={() => setOpen(false)}
+        />
       </DialogContent>
     </Dialog>
   )
 }
 
-function AddProductForm({
+function ProductForm({
   categories,
+  product,
   onDone,
 }: {
   categories: Category[]
+  product?: Product
   onDone: () => void
 }) {
   const [state, formAction, pending] = useActionState(
-    async (prev: AddProductState, formData: FormData) => {
-      const next = await addProduct(prev, formData)
+    async (prev: SaveProductState, formData: FormData) => {
+      const next = await saveProduct(prev, formData)
       if (next.status === "success") onDone()
       return next
     },
     initialState,
   )
+  const editing = product !== undefined
+  const defaults = initialValues(product)
   const err = (field: ProductField) => state.fields?.[field]
-  const val = (field: ProductField) => state.values?.[field]
+  // Après une erreur, on garde la saisie ; sinon, valeurs initiales.
+  const val = (field: ProductField) => state.values?.[field] ?? defaults[field]
 
   return (
     <form action={formAction} noValidate className="flex flex-col gap-6">
+      {editing && <input type="hidden" name="id" value={product.id} />}
       <DialogHeader>
-        <DialogTitle>Ajouter un produit</DialogTitle>
-        <DialogDescription>Le produit est enregistré dans la base Supabase.</DialogDescription>
+        <DialogTitle>{editing ? "Modifier le produit" : "Ajouter un produit"}</DialogTitle>
+        <DialogDescription>
+          {editing
+            ? "Les modifications sont enregistrées dans la base Supabase."
+            : "Le produit est enregistré dans la base Supabase."}
+        </DialogDescription>
       </DialogHeader>
 
       {state.message && state.status === "error" && (
@@ -147,7 +182,7 @@ function AddProductForm({
 
         <Field data-invalid={!!err("category_id") || undefined}>
           <FieldLabel htmlFor="product-category">Catégorie</FieldLabel>
-          <Select name="category_id" defaultValue={val("category_id") ?? "none"}>
+          <Select name="category_id" defaultValue={val("category_id")}>
             <SelectTrigger
               id="product-category"
               className="w-full"
@@ -177,7 +212,7 @@ function AddProductForm({
           </Button>
         </DialogClose>
         <Button type="submit" disabled={pending}>
-          {pending ? "Ajout…" : "Ajouter"}
+          {pending ? "Enregistrement…" : editing ? "Enregistrer" : "Ajouter"}
         </Button>
       </DialogFooter>
     </form>

@@ -111,3 +111,40 @@ func TestCreateProductRejects(t *testing.T) {
 		}
 	})
 }
+
+// Modification et suppression : rejets avant tout accès à la base (db nil).
+func TestUpdateDeleteProductRejects(t *testing.T) {
+	valid := `{"name":"Lampe","price":19.99,"stock":3}`
+	cases := []struct {
+		name   string
+		method string
+		path   string
+		auth   string
+		body   string
+		status int
+	}{
+		{"modification sans clé", "PUT", "/products/1", "", valid, 401},
+		{"modification id invalide", "PUT", "/products/abc", "Bearer k", valid, 400},
+		{"modification données invalides", "PUT", "/products/1", "Bearer k", `{"name":"","price":1,"stock":1}`, 400},
+		{"modification champ inconnu", "PUT", "/products/1", "Bearer k", `{"name":"A","price":1,"stock":1,"id":9}`, 400},
+		{"suppression mauvaise clé", "DELETE", "/products/1", "Bearer z", "", 401},
+		{"suppression id nul", "DELETE", "/products/0", "Bearer k", "", 400},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s := &server{apiKey: "k"}
+			mux := http.NewServeMux()
+			mux.HandleFunc("PUT /products/{id}", s.updateProduct)
+			mux.HandleFunc("DELETE /products/{id}", s.deleteProduct)
+			req := httptest.NewRequest(c.method, c.path, strings.NewReader(c.body))
+			if c.auth != "" {
+				req.Header.Set("Authorization", c.auth)
+			}
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+			if rec.Code != c.status {
+				t.Fatalf("statut %d, attendu %d (%s)", rec.Code, c.status, rec.Body.String())
+			}
+		})
+	}
+}
