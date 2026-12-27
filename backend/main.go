@@ -1,6 +1,6 @@
 // API HTTP qui expose le catalogue (tables category et product) de la base
-// Postgres du projet Supabase : lecture publique, ajout de produits protégé
-// par la clé API_KEY (voir products_write.go).
+// Postgres du projet Supabase : lecture publique ; ajout de produits et gestion
+// des catégories protégés par la clé API_KEY (products_write.go, categories_write.go).
 package main
 
 import (
@@ -86,6 +86,9 @@ func main() {
 	mux.HandleFunc("GET /products", s.listProducts)
 	mux.HandleFunc("GET /products/{id}", s.getProduct)
 	mux.HandleFunc("POST /products", s.createProduct)
+	mux.HandleFunc("POST /categories", s.createCategory)
+	mux.HandleFunc("PUT /categories/{id}", s.updateCategory)
+	mux.HandleFunc("DELETE /categories/{id}", s.deleteCategory)
 
 	srv := &http.Server{
 		Addr:              ":" + port,

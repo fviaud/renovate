@@ -1,4 +1,7 @@
+"use client"
+
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import {
   BarChart3Icon,
   LayoutDashboardIcon,
@@ -6,6 +9,7 @@ import {
   RefreshCwIcon,
   SettingsIcon,
   ShoppingCartIcon,
+  TagsIcon,
   UsersIcon,
 } from "lucide-react"
 
@@ -24,9 +28,10 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar"
 
-// Seul le tableau de bord existe pour l'instant : les autres entrées sont des emplacements.
+// Seuls le tableau de bord et les catégories existent : les autres entrées sont des emplacements.
 const mainNav = [
-  { title: "Tableau de bord", href: "/dashboard", icon: LayoutDashboardIcon, active: true },
+  { title: "Tableau de bord", href: "/dashboard", icon: LayoutDashboardIcon },
+  { title: "Catégories", href: "/dashboard/categories", icon: TagsIcon },
   { title: "Commandes", href: "#", icon: ShoppingCartIcon },
   { title: "Clients", href: "#", icon: UsersIcon },
   { title: "Produits", href: "#", icon: PackageIcon },
@@ -34,6 +39,7 @@ const mainNav = [
 ]
 
 export function AppSidebar() {
+  const pathname = usePathname()
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -61,7 +67,7 @@ export function AppSidebar() {
             <SidebarMenu>
               {mainNav.map((item) => (
                 <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild isActive={item.active} tooltip={item.title}>
+                  <SidebarMenuButton asChild isActive={item.href === pathname} tooltip={item.title}>
                     <Link href={item.href}>
                       <item.icon />
                       <span>{item.title}</span>

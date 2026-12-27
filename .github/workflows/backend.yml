@@ -104,6 +104,15 @@ jobs:
           curl -fsS http://localhost:8080/products | grep -q '"name":"Clavier"'
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer cle-de-test-ci' \
             -d '{"name":"","price":-1,"stock":0}' http://localhost:8080/products)" = 400
+          # Catégories : création, doublon refusé, renommage, suppression
+          AUTH='Authorization: Bearer cle-de-test-ci'
+          CAT_ID=$(curl -fsS -X POST -H "$AUTH" -d '{"name":"Jardin"}' http://localhost:8080/categories \
+            | grep -o '"id":[0-9]*' | cut -d: -f2)
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "$AUTH" -d '{"name":"Jardin"}' http://localhost:8080/categories)" = 409
+          curl -fsS -X PUT -H "$AUTH" -d '{"name":"Jardin et extérieur"}' http://localhost:8080/categories/$CAT_ID \
+            | grep -q '"name":"Jardin et extérieur"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "$AUTH" http://localhost:8080/categories/$CAT_ID)" = 204
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "$AUTH" http://localhost:8080/categories/$CAT_ID)" = 404
           # Le HEALTHCHECK de l'image doit passer
           docker exec backend /backend healthcheck
           echo "Endpoints et healthcheck OK"

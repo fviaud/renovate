@@ -1,8 +1,8 @@
 "use server"
 
-import { refresh } from "next/cache"
+import { revalidatePath } from "next/cache"
 
-import { backendUrl } from "@/lib/catalog-api"
+import { backendWrite } from "@/lib/backend-write"
 
 // Champs du formulaire, avec les mêmes noms que le JSON attendu par le backend.
 export type ProductField = "name" | "description" | "price" | "stock" | "category_id"
@@ -46,56 +46,18 @@ export async function addProduct(
     return { status: "error", fields, values }
   }
 
-  const apiKey = process.env.BACKEND_API_KEY
-  if (!apiKey) {
-    return {
-      status: "error",
-      message: "Ajout désactivé : la clé BACKEND_API_KEY n'est pas configurée sur le frontend.",
-      values,
-    }
+  const result = await backendWrite("POST", "/products", {
+    name: values.name,
+    description: values.description,
+    price,
+    stock,
+    category_id: values.category_id === NO_CATEGORY ? null : Number(values.category_id),
+  })
+  if (!result.ok) {
+    return { status: "error", message: result.message, fields: result.fields, values }
   }
-
-  let res: Response
-  try {
-    res = await fetch(`${backendUrl()}/products`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        name: values.name,
-        description: values.description,
-        price,
-        stock,
-        category_id: values.category_id === NO_CATEGORY ? null : Number(values.category_id),
-      }),
-      signal: AbortSignal.timeout(70_000),
-    })
-  } catch (err) {
-    console.error(`Ajout de produit : backend injoignable (${backendUrl()}) :`, err)
-    return {
-      status: "error",
-      message: "Le backend ne répond pas. Réessayez dans un instant : il peut mettre jusqu'à une minute à se réveiller.",
-      values,
-    }
-  }
-
-  if (res.status === 201) {
-    refresh() // relance le rendu de la page : le nouveau produit apparaît
-    return { status: "success", message: `« ${values.name.trim()} » a été ajouté.` }
-  }
-
-  const body = (await res.json().catch(() => ({}))) as {
-    error?: string
-    fields?: AddProductState["fields"]
-  }
-  if (res.status === 400 && body.fields) {
-    return { status: "error", fields: body.fields, values }
-  }
-  const message =
-    res.status === 401
-      ? "Le backend a refusé la clé d'API : BACKEND_API_KEY (frontend) et API_KEY (backend) doivent être identiques."
-      : res.status === 503
-        ? "L'ajout est désactivé sur le backend : sa variable API_KEY n'est pas configurée."
-        : `Le backend a renvoyé une erreur (${res.status}${body.error ? ` : ${body.error}` : ""}).`
-  console.error(`Ajout de produit : ${message}`)
-  return { status: "error", message, values }
+  // Met à jour la page affichée et invalide les autres pages du tableau de bord
+  // (encore en mémoire dans le navigateur) : elles seront relues à la prochaine visite.
+  revalidatePath("/dashboard", "layout")
+  return { status: "success", message: `« ${values.name.trim()} » a été ajouté.` }
 }
