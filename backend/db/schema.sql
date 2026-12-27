@@ -1,4 +1,5 @@
 -- Schéma des tables lues par le backend (identique à celui du projet Supabase).
+-- Les évolutions ultérieures sont dans migrations/ (appliquées après ce fichier).
 -- Sert à la CI, qui lance l'API contre une base Postgres de test.
 -- Sur Supabase, la sécurité par ligne (RLS) et ses règles sont aussi activées
 -- sur ces tables ; elles ne s'appliquent pas au backend (utilisateur postgres).

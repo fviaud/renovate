@@ -19,6 +19,7 @@ const pages: { href: string; label: string }[] = [
   { href: "/dashboard/products", label: "Produits" },
   { href: "/dashboard/categories", label: "Catégories" },
   { href: "/dashboard/customers", label: "Clients" },
+  { href: "/dashboard/orders", label: "Commandes" },
 ]
 
 export function DashboardBreadcrumb() {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
+import { Suspense } from "react"
 
-import { CustomersTable } from "@/components/dashboard/customers-table"
-import { customers } from "@/lib/customers"
+import { CustomersSection, CustomersSkeleton } from "@/components/dashboard/customers-section"
 
 export const metadata: Metadata = {
   title: "Clients · Renovate",
@@ -13,10 +13,12 @@ export default function CustomersPage() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Clients</h1>
         <p className="text-sm text-muted-foreground">
-          Les clients de la boutique, qui pourront passer commande sur les produits.
+          Les clients de la boutique et leurs commandes.
         </p>
       </div>
-      <CustomersTable customers={customers} />
+      <Suspense fallback={<CustomersSkeleton />}>
+        <CustomersSection />
+      </Suspense>
     </>
   )
 }

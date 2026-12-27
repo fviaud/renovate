@@ -16,18 +16,24 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 
-// Bouton corbeille + confirmation, partagé par les produits et les catégories.
-// `onConfirm` appelle l'action serveur de suppression.
+// Bouton icône + confirmation, partagé par les produits, les catégories et les
+// commandes. `onConfirm` appelle l'action serveur (suppression par défaut).
 export function ConfirmDeleteButton({
   label,
   title,
   description,
   onConfirm,
+  icon = <Trash2Icon />,
+  confirmLabel = "Supprimer",
+  pendingLabel = "Suppression…",
 }: {
   label: string // nom accessible du bouton, ex. « Supprimer Lampe »
   title: string
   description: ReactNode
   onConfirm: () => Promise<{ ok: true } | { ok: false; message: string }>
+  icon?: ReactNode
+  confirmLabel?: string
+  pendingLabel?: string
 }) {
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -50,7 +56,7 @@ export function ConfirmDeleteButton({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogTrigger asChild>
         <Button variant="ghost" size="icon-sm" aria-label={label}>
-          <Trash2Icon />
+          {icon}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
@@ -65,11 +71,11 @@ export function ConfirmDeleteButton({
           </Alert>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>Annuler</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>Retour</AlertDialogCancel>
           {/* Bouton ordinaire (pas AlertDialogAction) : la boîte reste ouverte
               tant que la suppression n'a pas réussi, pour afficher une éventuelle erreur. */}
           <Button variant="destructive" onClick={confirm} disabled={pending}>
-            {pending ? "Suppression…" : "Supprimer"}
+            {pending ? pendingLabel : confirmLabel}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

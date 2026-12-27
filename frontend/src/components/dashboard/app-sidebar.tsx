@@ -28,12 +28,12 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar"
 
-// Commandes et Statistiques n'existent pas encore : ce sont des emplacements.
+// Statistiques n'existe pas encore : c'est un emplacement.
 const mainNav = [
   { title: "Tableau de bord", href: "/dashboard", icon: LayoutDashboardIcon },
   { title: "Produits", href: "/dashboard/products", icon: PackageIcon },
   { title: "Catégories", href: "/dashboard/categories", icon: TagsIcon },
-  { title: "Commandes", href: "#", icon: ShoppingCartIcon },
+  { title: "Commandes", href: "/dashboard/orders", icon: ShoppingCartIcon },
   { title: "Clients", href: "/dashboard/customers", icon: UsersIcon },
   { title: "Statistiques", href: "#", icon: BarChart3Icon },
 ]
