@@ -1,7 +1,5 @@
-import { AlertCircleIcon } from "lucide-react"
-
 import { CategoriesTable } from "@/components/dashboard/categories-table"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { BackendError } from "@/components/dashboard/backend-error"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { getCatalog } from "@/lib/catalog-api"
@@ -12,16 +10,7 @@ export async function CategoriesSection() {
   const catalog = await getCatalog()
 
   if (!catalog.ok) {
-    return (
-      <Alert variant="destructive">
-        <AlertCircleIcon />
-        <AlertTitle>Catégories indisponibles</AlertTitle>
-        <AlertDescription>
-          Le backend ne répond pas ({catalog.error}). Réessayez dans un instant : le service peut
-          mettre jusqu&apos;à une minute à se réveiller.
-        </AlertDescription>
-      </Alert>
-    )
+    return <BackendError title="Catégories indisponibles" error={catalog.error} />
   }
 
   const counts: Record<number, number> = {}

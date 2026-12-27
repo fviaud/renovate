@@ -35,7 +35,9 @@ npm run build       # build de production (vérifie aussi les types TypeScript)
 
 Le tableau de bord (`/dashboard`) lit le catalogue (produits, catégories) au backend Go, côté serveur et à chaque visite. Son adresse vient de la variable `BACKEND_URL` (par défaut `https://renovate-backend.onrender.com`) ; pour un backend lancé en local : `BACKEND_URL=http://localhost:8080 npm run dev`. Si le backend ne répond pas, la page affiche « Catalogue indisponible ».
 
-Le bouton **Ajouter un produit** envoie le formulaire au backend (`POST /products`) depuis le serveur Next.js, avec la clé `BACKEND_API_KEY`, qui ne part jamais dans le navigateur. Elle doit être identique à la variable `API_KEY` du backend : sur Render, définir la même valeur aléatoire dans `API_KEY` (service `renovate-backend`) et `BACKEND_API_KEY` (service `renovate-frontend`). Sans ces clés, l'ajout est désactivé et le formulaire l'indique.
+La page **Produits** (`/dashboard/products`, accessible depuis la sidebar) liste le catalogue (recherche, tri, filtre) et permet d'ajouter, modifier ou supprimer un produit ; le tableau de bord garde les indicateurs et la liste des produits à réapprovisionner.
+
+Les formulaires écrivent au backend (`POST`, `PUT`, `DELETE /products`) depuis le serveur Next.js, avec la clé `BACKEND_API_KEY`, qui ne part jamais dans le navigateur. Elle doit être identique à la variable `API_KEY` du backend : sur Render, définir la même valeur aléatoire dans `API_KEY` (service `renovate-backend`) et `BACKEND_API_KEY` (service `renovate-frontend`). Sans ces clés, l'ajout est désactivé et le formulaire l'indique.
 
 La page **Catégories** (`/dashboard/categories`, accessible depuis la sidebar) permet d'ajouter, renommer ou supprimer les catégories, avec les mêmes clés. Supprimer une catégorie ne supprime pas ses produits : ils passent « Sans catégorie ».
 

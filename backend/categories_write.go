@@ -69,8 +69,8 @@ func decodeCategory(w http.ResponseWriter, r *http.Request) (name string, descri
 	return name, description, true
 }
 
-// categoryID lit l'identifiant de l'URL ; elle répond 400 s'il est invalide.
-func categoryID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+// pathID lit l'identifiant {id} de l'URL ; elle répond 400 s'il est invalide.
+func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "id invalide"})
@@ -127,7 +127,7 @@ func (s *server) updateCategory(w http.ResponseWriter, r *http.Request) {
 	if !s.authorizeWrite(w, r) {
 		return
 	}
-	id, ok := categoryID(w, r)
+	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}
@@ -156,7 +156,7 @@ func (s *server) deleteCategory(w http.ResponseWriter, r *http.Request) {
 	if !s.authorizeWrite(w, r) {
 		return
 	}
-	id, ok := categoryID(w, r)
+	id, ok := pathID(w, r)
 	if !ok {
 		return
 	}

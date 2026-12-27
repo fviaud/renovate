@@ -102,6 +102,13 @@ jobs:
           curl -fsS -X POST -H 'Authorization: Bearer cle-de-test-ci' -d "$NEW" http://localhost:8080/products \
             | grep -q '"category_name":"Informatique"'
           curl -fsS http://localhost:8080/products | grep -q '"name":"Clavier"'
+          # Modification puis suppression du produit créé
+          PROD_ID=$(curl -fsS http://localhost:8080/products | grep -o '"id":[0-9]*,"name":"Clavier"' | grep -o '[0-9]*' | head -1)
+          curl -fsS -X PUT -H 'Authorization: Bearer cle-de-test-ci' \
+            -d '{"name":"Clavier mécanique","price":79.9,"stock":4,"category_id":1}' \
+            http://localhost:8080/products/$PROD_ID | grep -q '"name":"Clavier mécanique"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H 'Authorization: Bearer cle-de-test-ci' http://localhost:8080/products/$PROD_ID)" = 204
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/products/$PROD_ID)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Authorization: Bearer cle-de-test-ci' \
             -d '{"name":"","price":-1,"stock":0}' http://localhost:8080/products)" = 400
           # Catégories : création, doublon refusé, renommage, suppression

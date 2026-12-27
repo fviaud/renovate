@@ -86,6 +86,8 @@ func main() {
 	mux.HandleFunc("GET /products", s.listProducts)
 	mux.HandleFunc("GET /products/{id}", s.getProduct)
 	mux.HandleFunc("POST /products", s.createProduct)
+	mux.HandleFunc("PUT /products/{id}", s.updateProduct)
+	mux.HandleFunc("DELETE /products/{id}", s.deleteProduct)
 	mux.HandleFunc("POST /categories", s.createCategory)
 	mux.HandleFunc("PUT /categories/{id}", s.updateCategory)
 	mux.HandleFunc("DELETE /categories/{id}", s.deleteCategory)
